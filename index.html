@@ -366,12 +366,20 @@ async function checkPayment(i, div) {
       result = await api(`/api/payment?reference=${encodeURIComponent(s.reference)}`);
     } else {
       // Static demo: ask Solana mainnet RPC directly (read-only, public).
-      const res = await fetch("https://api.mainnet-beta.solana.com", {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ jsonrpc:"2.0", id:1, method:"getSignaturesForAddress",
-                               params:[s.reference, { limit:5 }] }),
-      });
-      const body = await res.json();
+      // Free endpoints rate-limit unpredictably, so fall through a chain.
+      let body = null;
+      for (const rpcUrl of ["https://api.mainnet-beta.solana.com", "https://solana-rpc.publicnode.com"]) {
+        try {
+          const res = await fetch(rpcUrl, {
+            method: "POST", headers: { "content-type": "application/json" },
+            body: JSON.stringify({ jsonrpc:"2.0", id:1, method:"getSignaturesForAddress",
+                                   params:[s.reference, { limit:5 }] }),
+          });
+          const parsed = await res.json().catch(() => null);
+          if (res.ok && parsed && !parsed.error) { body = parsed; break; }
+        } catch { /* try next endpoint */ }
+      }
+      if (!body) throw new Error("Solana RPC unreachable right now — try again in a moment.");
       const good = (body.result ?? []).find((x) => !x.err);
       result = good ? { status:"confirmed", signature: good.signature } : { status:"awaiting-payment" };
     }

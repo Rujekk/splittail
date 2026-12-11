@@ -12,8 +12,7 @@
 
 **Public GitHub repository:** https://github.com/Rujekk/splittail
 
-**Demo video:** PLACEHOLDER — upload `docs/demo.mp4` (46s, live run) to
-YouTube (unlisted is fine) and paste the link here before submitting.
+**Demo video:** https://youtu.be/uhccJnqS3ds (unlisted, 46s live run)
 
 **Project name and one-line pitch:** SplitTail — split a group bill in
 dollars and let everyone settle in any Solana long-tail token, with live
@@ -60,6 +59,6 @@ repo): https://rujekk.github.io/splittail/
 - [x] Unit tests pass (`npm test`, 13 tests)
 - [x] Live end-to-end verified (search → quote → guard → Solana Pay link → on-chain status)
 - [x] Demo video recorded from live run (`docs/demo.mp4`, 46s)
-- [ ] Upload demo video to YouTube, paste link into the form field above
+- [x] Upload demo video to YouTube (https://youtu.be/uhccJnqS3ds), paste link into the form
 - [ ] Join Long Tail + Consumer Apps listing on Superteam (Tuan Raja's login)
 - [ ] Paste fields, tick confirmation, submit before 15 Dec 2026 23:59 UTC

@@ -1,0 +1,1 @@
+{"description":"SplitTail — split a group bill and settle in any Solana long-tail token, with live CoinGecko quotes, a volatility/liquidity guard, and Solana Pay links.","engines":{"node":">=20"},"license":"MIT","name":"splittail","scripts":{"start":"node server.js","test":"node test/smoke.mjs"},"type":"module","version":"0.1.0"}

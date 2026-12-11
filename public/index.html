@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SplitTail — split the bill, settle in any Solana token</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧾</text></svg>">
+<meta name="description" content="Split a group bill and let everyone settle in a Solana long-tail token, with live CoinGecko quotes, a volatility/liquidity guard, and Solana Pay links.">
+<style>
+  :root { --bg:#fff8f0; --card:#ffffff; --line:#f0e2d0; --text:#2b2118; --muted:#8a7a68;
+          --accent:#ff7a45; --accent2:#7c4dff; --ok:#1a9e6b; --caution:#d9930d; --warn:#d93a3a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font:15px/1.55 -apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif; }
+  .wrap { max-width:760px; margin:0 auto; padding:28px 16px 64px; }
+  header h1 { margin:0; font-size:34px; letter-spacing:-.5px; }
+  header h1 span { color:var(--accent); }
+  header p { color:var(--muted); margin:6px 0 18px; max-width:600px; }
+  .banner { border:1.5px solid var(--warn); color:var(--warn); background:#fff1f1;
+            border-radius:12px; padding:10px 14px; font-weight:700; display:none; margin-bottom:14px; }
+  .banner small { display:block; font-weight:500; color:#a04a4a; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px;
+          padding:18px; margin:14px 0; box-shadow:0 2px 10px rgba(120,80,30,.05); }
+  .card h2 { margin:0 0 4px; font-size:18px; }
+  .card h2 .step { display:inline-flex; width:26px; height:26px; border-radius:50%;
+                   background:var(--accent); color:#fff; align-items:center; justify-content:center;
+                   font-size:14px; margin-right:8px; vertical-align:-4px; }
+  .sub { color:var(--muted); margin:0 0 14px; font-size:13.5px; }
+  label { display:block; font-size:13px; font-weight:600; color:var(--muted); margin:12px 0 4px; }
+  input, select { width:100%; background:#fffdf9; border:1px solid var(--line); border-radius:10px;
+                  padding:11px 12px; font-size:15px; color:var(--text); }
+  input:focus { outline:2px solid var(--accent); border-color:transparent; }
+  .row { display:flex; gap:10px; } .row > * { flex:1; }
+  .person { display:flex; gap:8px; margin-bottom:8px; }
+  .person input.name { flex:3; } .person input.weight { flex:1; }
+  .person button { flex:0 0 40px; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:10px; padding:11px 18px;
+           font-weight:700; cursor:pointer; font-size:14.5px; }
+  button.ghost { background:transparent; color:var(--muted); border:1px solid var(--line); font-weight:600; }
+  button.violet { background:var(--accent2); }
+  button:disabled { opacity:.5; cursor:wait; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 4px; }
+  .chip { color:var(--text); border:1px solid var(--line); background:#fffdf9; border-radius:20px; padding:6px 12px;
+          font-size:13px; cursor:pointer; font-weight:600; }
+  .chip:hover { border-color:var(--accent); }
+  .results { margin-top:8px; }
+  .token { display:flex; justify-content:space-between; gap:10px; width:100%; text-align:left;
+           background:#fffdf9; color:var(--text); border:1px solid var(--line); margin-bottom:8px;
+           padding:11px 14px; font-weight:600; }
+  .token small { color:var(--muted); font-weight:500; display:block; }
+  .badge { font-size:11.5px; font-weight:800; padding:3px 9px; border-radius:20px; white-space:nowrap; }
+  .badge.ok { background:#e2f5ec; color:var(--ok); }
+  .badge.caution { background:#fdf0d7; color:var(--caution); }
+  .badge.warning { background:#fde3e3; color:var(--warn); }
+  table { width:100%; border-collapse:collapse; font-size:14.5px; }
+  th,td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-size:12.5px; text-transform:uppercase; letter-spacing:.4px; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .guard { border-radius:12px; padding:12px 14px; margin:12px 0; font-size:14px; display:none; }
+  .guard.ok { background:#e2f5ec; color:#0f6b47; display:block; }
+  .guard.caution { background:#fdf0d7; color:#8a5c05; display:block; }
+  .guard.warning { background:#fde3e3; color:#8f1d1d; display:block; }
+  .guard ul { margin:6px 0 0; padding-left:18px; }
+  .pay { border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:10px; background:#fffdf9; }
+  .pay .head { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  .pay .amt { font-size:19px; font-weight:800; }
+  .pay .link { font-family:ui-monospace,monospace; font-size:11.5px; color:var(--muted);
+               word-break:break-all; margin:8px 0; }
+  .pay .actions { display:flex; gap:8px; flex-wrap:wrap; }
+  .pay .actions a { text-decoration:none; }
+  .status { font-size:12.5px; font-weight:700; }
+  .status.awaiting { color:var(--caution); } .status.confirmed { color:var(--ok); }
+  .err { color:var(--warn); font-weight:600; margin-top:10px; display:none; }
+  .muted { color:var(--muted); font-size:13px; }
+  .hist { font-size:13.5px; } .hist div { padding:7px 0; border-bottom:1px solid var(--line); }
+  footer { color:var(--muted); font-size:12.5px; margin-top:26px; }
+  footer a { color:var(--muted); }
+  @media (max-width:560px){ .row{flex-direction:column;} header h1{font-size:28px;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Split<span>Tail</span> 🧾</h1>
+    <p>Dinner with friends, everyone holding a different long-tail token?
+       Split the bill in dollars, get a live quote, and send each person a
+       Solana Pay link to settle in the token you pick.</p>
+  </header>
+
+  <div class="banner" id="sampleBanner">SAMPLE MODE — prices below are made-up examples, not live market data.
+    <small>Run SplitTail locally with your own CoinGecko API key (see the repo README) for live quotes. Don't pay real money against a sample quote.</small>
+  </div>
+
+  <section class="card">
+    <h2><span class="step">1</span>Create the bill</h2>
+    <p class="sub">Total in USD, who's splitting, and which token everyone settles in.</p>
+    <label for="title">What's it for?</label>
+    <input id="title" value="Dinner" maxlength="60">
+    <div class="row">
+      <div><label for="total">Bill total (USD)</label><input id="total" type="number" min="0" step="0.01" value="84.50"></div>
+      <div><label for="recipient">Paid to (Solana wallet)</label><input id="recipient" value="CHVAQMvnGEhY6aw9CqLTQCuQVP1DwMowXs8VUvCmP2V6" spellcheck="false"></div>
+    </div>
+    <label>People &amp; shares <span class="muted">(weight 2 = pays double)</span></label>
+    <div id="people"></div>
+    <button class="ghost" id="addPerson" type="button">+ Add person</button>
+
+    <label for="search">Settle in which token?</label>
+    <input id="search" placeholder="Search Solana tokens — try BONK, POPCAT, MEW…" autocomplete="off">
+    <div class="chips" id="chips"></div>
+    <div class="results" id="results"></div>
+    <div class="err" id="err1"></div>
+  </section>
+
+  <section class="card" id="quoteCard" style="display:none">
+    <h2><span class="step">2</span>Quote &amp; guard check</h2>
+    <p class="sub" id="quoteMeta"></p>
+    <div class="guard" id="guard"></div>
+    <table><thead><tr><th>Person</th><th class="num">Share (USD)</th><th class="num">Pays</th></tr></thead>
+    <tbody id="shares"></tbody></table>
+    <p class="muted" id="guardNote"></p>
+    <div class="row" style="margin-top:12px">
+      <button class="ghost" id="refresh" type="button">↻ Refresh price</button>
+      <button class="violet" id="makeLinks" type="button">Create payment links →</button>
+    </div>
+    <div class="err" id="err2"></div>
+  </section>
+
+  <section class="card" id="settleCard" style="display:none">
+    <h2><span class="step">3</span>Settle &amp; receipt</h2>
+    <p class="sub">Send each person their link — it opens in their Solana wallet with the amount pre-filled.
+       SplitTail never touches anyone's wallet; payment status is checked on-chain.</p>
+    <div id="payList"></div>
+    <div class="row">
+      <button class="ghost" id="copyReceipt" type="button">Copy receipt link</button>
+      <button class="ghost" id="checkAll" type="button">Check all payments</button>
+    </div>
+    <p class="muted" id="receiptMsg"></p>
+  </section>
+
+  <section class="card" id="historyCard" style="display:none">
+    <h2>Recent bills</h2>
+    <div class="hist" id="history"></div>
+  </section>
+
+  <footer>
+    Market data by the <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a>.
+    Caution badges are SplitTail's own simple model over that data — not a CoinGecko rating, not financial advice.
+    Payment links follow the Solana Pay standard. Built for the CoinGecko × Superteam Long Tail hackathon (Consumer Apps).
+  </footer>
+</div>
+
+<script type="module">
+import { validateBill, splitUsd, tokenAmount, guardCheck, driftPct, solanaPayUrl, base58Encode }
+  from "./lib/split.js";
+
+// ---- Sample tokens (static demo only; clearly labeled, never live data) ----
+const SAMPLE_TOKENS = [
+  { mint:"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263", symbol:"BONK", name:"Bonk", decimals:5,
+    priceUsd:0.00000186, liquidityUsd:1300000, change24hPct:-2.4, volume24hUsd:410000 },
+  { mint:"7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr", symbol:"POPCAT", name:"Popcat", decimals:9,
+    priceUsd:0.082, liquidityUsd:4200000, change24hPct:6.1, volume24hUsd:980000 },
+  { mint:"MEW1gQWJ3nEXg2qgERiKu7FAFj79PHvQVREQUzScPPQ", symbol:"MEW", name:"cat in a dogs world", decimals:5,
+    priceUsd:0.0016, liquidityUsd:2100000, change24hPct:-11.8, volume24hUsd:260000 },
+  { mint:"SAMPLEmint1111111111111111111111111111111", symbol:"TINY", name:"Tiny Example Token", decimals:6,
+    priceUsd:0.0042, liquidityUsd:3800, change24hPct:31.5, volume24hUsd:120 },
+];
+
+const $ = (id) => document.getElementById(id);
+const state = { live:false, token:null, quote:null, prevPrice:null, bill:null, status:"idle" };
+const fmtUsd = (n) => "$" + n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmtTok = (n) => n === null ? "—" : n.toLocaleString(undefined,{maximumFractionDigits:6});
+const fmtPrice = (n) => n === null ? "—" : "$" + (n >= 0.01 ? n.toFixed(4) : n.toPrecision(3));
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function showErr(id, msg) { const e = $(id); e.textContent = msg || ""; e.style.display = msg ? "block" : "none"; }
+
+// ---- People rows ----
+function addPerson(name = "", weight = 1) {
+  const div = document.createElement("div");
+  div.className = "person";
+  div.innerHTML = `<input class="name" placeholder="Name" value="${esc(name)}" maxlength="30">
+                   <input class="weight" type="number" min="0.1" step="0.5" value="${weight}" title="Share weight">
+                   <button class="ghost" type="button" title="Remove">✕</button>`;
+  div.querySelector("button").onclick = () => { div.remove(); renderQuote(); };
+  div.querySelectorAll("input").forEach((i) => i.addEventListener("input", renderQuote));
+  $("people").appendChild(div);
+}
+["You","Alex","Sam"].forEach((n) => addPerson(n));
+$("addPerson").onclick = () => { addPerson(""); renderQuote(); };
+["title","total","recipient"].forEach((id) => $(id).addEventListener("input", renderQuote));
+
+function readBill() {
+  const people = [...document.querySelectorAll(".person")].map((d) => ({
+    name: d.querySelector(".name").value.trim(),
+    weight: Number(d.querySelector(".weight").value),
+  }));
+  return { title: $("title").value.trim() || "Bill", totalUsd: Number($("total").value),
+           recipient: $("recipient").value.trim(), people };
+}
+
+// ---- Token search / chips ----
+function badgeFor(t) {
+  const g = guardCheck({ liquidityUsd: t.liquidityUsd, change24hPct: t.change24hPct, volume24hUsd: t.volume24hUsd });
+  const label = g.level === "ok" ? "liquid" : g.level === "caution" ? "take care" : "risky";
+  return `<span class="badge ${g.level}">${label}</span>`;
+}
+function tokenButton(t) {
+  const b = document.createElement("button");
+  b.className = "token"; b.type = "button";
+  b.innerHTML = `<span>${esc(t.symbol)} <small>${esc(t.name ?? "")} · liquidity ${t.liquidityUsd ? fmtUsd(t.liquidityUsd) : "unknown"}${t.volume24hUsd ? ` · 24h vol ${fmtUsd(t.volume24hUsd)}` : ""}${t.change24hPct !== null && t.change24hPct !== undefined ? ` · 24h ${t.change24hPct.toFixed(1)}%` : ""}</small></span>
+                 <span>${fmtPrice(t.priceUsd)} ${badgeFor(t)}</span>`;
+  b.onclick = () => selectToken(t);
+  return b;
+}
+async function api(path) {
+  const res = await fetch(path);
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error || `Request failed (${res.status})`);
+  return body;
+}
+let searchTimer;
+$("search").addEventListener("input", () => {
+  clearTimeout(searchTimer);
+  const q = $("search").value.trim();
+  if (q.length < 2) { $("results").innerHTML = ""; return; }
+  searchTimer = setTimeout(async () => {
+    showErr("err1", "");
+    try {
+      let tokens;
+      if (state.live) tokens = (await api(`/api/search?q=${encodeURIComponent(q)}`)).tokens;
+      else tokens = SAMPLE_TOKENS.filter((t) => (t.symbol + " " + t.name).toLowerCase().includes(q.toLowerCase()));
+      $("results").innerHTML = tokens.length ? "" : `<p class="muted">No Solana token found for “${esc(q)}”.</p>`;
+      tokens.forEach((t) => $("results").appendChild(tokenButton(t)));
+    } catch (e) { showErr("err1", e.message); }
+  }, 350);
+});
+
+async function selectToken(t) {
+  showErr("err1", ""); showErr("err2", "");
+  state.status = "quoting";
+  try {
+    if (state.live) {
+      const { quote } = await api(`/api/quote?mint=${encodeURIComponent(t.mint)}`);
+      state.token = { ...t, ...quote, change24hPct: t.change24hPct };
+    } else {
+      state.token = { ...t, quotedAt: new Date().toISOString() };
+    }
+    state.prevPrice = null;
+    $("results").innerHTML = "";
+    $("search").value = state.token.symbol;
+    renderQuote();
+    $("quoteCard").scrollIntoView({ behavior:"smooth", block:"nearest" });
+  } catch (e) { showErr("err1", e.message); }
+  state.status = "idle";
+}
+
+$("refresh").onclick = async () => {
+  if (!state.token) return;
+  showErr("err2", "");
+  try {
+    state.prevPrice = state.token.priceUsd;
+    if (state.live) {
+      const { quote } = await api(`/api/quote?mint=${encodeURIComponent(state.token.mint)}`);
+      state.token = { ...state.token, ...quote };
+    } else {
+      state.token = { ...state.token, quotedAt: new Date().toISOString() };
+    }
+    renderQuote();
+  } catch (e) { showErr("err2", e.message); }
+};
+
+// ---- Quote & guard ----
+function renderQuote() {
+  if (!state.token) return;
+  const bill = readBill();
+  const problem = validateBill(bill.totalUsd, bill.people)
+    || (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(bill.recipient) ? "Recipient must be a valid Solana wallet address." : null);
+  $("quoteCard").style.display = "block";
+  const t = state.token;
+  const ageSec = Math.max(0, (Date.now() - Date.parse(t.quotedAt)) / 1000);
+  $("quoteMeta").textContent =
+    `${t.symbol} at ${fmtPrice(t.priceUsd)} · quoted ${new Date(t.quotedAt).toLocaleTimeString()}${state.live ? " · live CoinGecko price" : " · SAMPLE price"}`;
+  if (problem) {
+    $("shares").innerHTML = ""; $("guard").className = "guard warning";
+    $("guard").innerHTML = `<b>Check the bill:</b> ${esc(problem)}`;
+    $("makeLinks").disabled = true;
+    return;
+  }
+  $("makeLinks").disabled = false;
+  const shares = splitUsd(bill.totalUsd, bill.people);
+  $("shares").innerHTML = shares.map((s) => {
+    const amt = tokenAmount(s.usd, t.priceUsd, t.decimals ?? 6);
+    return `<tr><td>${esc(s.name)}</td><td class="num">${fmtUsd(s.usd)}</td>
+            <td class="num"><b>${fmtTok(amt)} ${esc(t.symbol)}</b></td></tr>`;
+  }).join("");
+  const g = guardCheck({ liquidityUsd: t.liquidityUsd, change24hPct: t.change24hPct,
+                         priceAgeSec: ageSec, driftPct: driftPct(state.prevPrice, t.priceUsd), volume24hUsd: t.volume24hUsd });
+  state.status = g.level === "ok" ? "idle" : "guard-warning";
+  $("guard").className = "guard " + g.level;
+  $("guard").innerHTML = g.level === "ok"
+    ? `<b>Guard check passed.</b> Liquidity and recent price movement look calm for a group split.`
+    : `<b>Guard ${g.level === "warning" ? "warning" : "heads-up"}:</b><ul>${g.reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>`;
+  $("guardNote").textContent =
+    "Badges and warnings are SplitTail's own caution model over CoinGecko market data (pool liquidity, 24h move, quote age) — not a CoinGecko rating.";
+}
+
+// ---- Settle: Solana Pay links + receipt + history ----
+function newReference() {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return base58Encode(bytes);
+}
+$("makeLinks").onclick = () => {
+  const bill = readBill();
+  const t = state.token;
+  const shares = splitUsd(bill.totalUsd, bill.people).map((s) => {
+    const amount = tokenAmount(s.usd, t.priceUsd, t.decimals ?? 6);
+    const reference = newReference();
+    const url = solanaPayUrl({ recipient: bill.recipient, amount, mint: t.mint, reference,
+      label: "SplitTail", message: `${bill.title} — ${s.name}'s share` });
+    return { ...s, amount, reference, url, status: "awaiting-payment" };
+  });
+  state.bill = { ...bill, token: { mint: t.mint, symbol: t.symbol, priceUsd: t.priceUsd },
+                 shares, createdAt: new Date().toISOString(), sample: !state.live };
+  state.status = "awaiting-payment";
+  renderSettle();
+  saveHistory(state.bill);
+  $("settleCard").scrollIntoView({ behavior:"smooth", block:"nearest" });
+};
+
+function renderSettle() {
+  const b = state.bill;
+  if (!b) return;
+  $("settleCard").style.display = "block";
+  $("payList").innerHTML = "";
+  b.shares.forEach((s, i) => {
+    const div = document.createElement("div");
+    div.className = "pay";
+    div.innerHTML = `
+      <div class="head"><span><b>${esc(s.name)}</b> · ${fmtUsd(s.usd)}</span>
+        <span class="amt">${fmtTok(s.amount)} ${esc(b.token.symbol)}</span></div>
+      <div class="link">${esc(s.url)}</div>
+      <div class="actions">
+        <a href="${esc(s.url)}"><button class="violet" type="button">Open in wallet</button></a>
+        <button class="ghost" type="button" data-copy>Copy link</button>
+        <button class="ghost" type="button" data-check>Check payment</button>
+        <span class="status ${s.status === "confirmed" ? "confirmed" : "awaiting"}" data-status>
+          ${s.status === "confirmed" ? "✓ confirmed on-chain" : "⏳ awaiting payment"}</span>
+      </div>`;
+    div.querySelector("[data-copy]").onclick = async (e) => {
+      await navigator.clipboard.writeText(s.url);
+      e.target.textContent = "Copied ✓"; setTimeout(() => e.target.textContent = "Copy link", 1500);
+    };
+    div.querySelector("[data-check]").onclick = () => checkPayment(i, div);
+    $("payList").appendChild(div);
+  });
+}
+
+async function checkPayment(i, div) {
+  const s = state.bill.shares[i];
+  const label = div.querySelector("[data-status]");
+  label.textContent = "checking…";
+  try {
+    let result;
+    if (state.live) {
+      result = await api(`/api/payment?reference=${encodeURIComponent(s.reference)}`);
+    } else {
+      // Static demo: ask Solana mainnet RPC directly (read-only, public).
+      const res = await fetch("https://api.mainnet-beta.solana.com", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ jsonrpc:"2.0", id:1, method:"getSignaturesForAddress",
+                               params:[s.reference, { limit:5 }] }),
+      });
+      const body = await res.json();
+      const good = (body.result ?? []).find((x) => !x.err);
+      result = good ? { status:"confirmed", signature: good.signature } : { status:"awaiting-payment" };
+    }
+    s.status = result.status;
+    label.className = "status " + (result.status === "confirmed" ? "confirmed" : "awaiting");
+    label.textContent = result.status === "confirmed"
+      ? `✓ confirmed on-chain (${result.signature.slice(0, 8)}…)`
+      : "⏳ awaiting payment — nothing on-chain yet";
+  } catch (e) {
+    label.textContent = "couldn't check: " + e.message;
+  }
+}
+$("checkAll").onclick = () => {
+  document.querySelectorAll("#payList .pay").forEach((div, i) => checkPayment(i, div));
+};
+
+$("copyReceipt").onclick = async () => {
+  const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(state.bill))));
+  const url = `${location.origin}${location.pathname}#receipt=${encoded}`;
+  await navigator.clipboard.writeText(url);
+  $("receiptMsg").textContent = "Receipt link copied — anyone opening it sees this exact split and payment links.";
+};
+
+// ---- History (local only) ----
+function saveHistory(bill) {
+  const hist = JSON.parse(localStorage.getItem("splittail-history") ?? "[]");
+  hist.unshift({ title: bill.title, totalUsd: bill.totalUsd, symbol: bill.token.symbol,
+                 people: bill.shares.length, at: bill.createdAt, sample: bill.sample });
+  localStorage.setItem("splittail-history", JSON.stringify(hist.slice(0, 10)));
+  renderHistory();
+}
+function renderHistory() {
+  const hist = JSON.parse(localStorage.getItem("splittail-history") ?? "[]");
+  if (!hist.length) return;
+  $("historyCard").style.display = "block";
+  $("history").innerHTML = hist.map((h) =>
+    `<div><b>${esc(h.title)}</b> · ${fmtUsd(h.totalUsd)} in ${esc(h.symbol)} · ${h.people} people ·
+     ${new Date(h.at).toLocaleString()}${h.sample ? " · sample" : ""}</div>`).join("");
+}
+
+// ---- Boot: live if our server answers with a key, else labeled sample ----
+(async () => {
+  renderHistory();
+  if (location.hash.startsWith("#receipt=")) {
+    try {
+      state.bill = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(9)))));
+      renderSettle();
+    } catch { /* malformed receipt link — ignore */ }
+  }
+  // On static hosting (GitHub Pages) there is no API server — go straight
+  // to labeled sample mode instead of probing a URL that 404s.
+  if (location.hostname.endsWith("github.io")) {
+    state.live = false;
+  } else {
+    try {
+      const status = await api("/api/status");
+      state.live = status.live === true;
+    } catch { state.live = false; }
+  }
+  $("sampleBanner").style.display = state.live ? "none" : "block";
+  try {
+    const tokens = state.live ? (await api("/api/trending")).tokens : SAMPLE_TOKENS;
+    $("chips").innerHTML = `<span class="muted" style="align-self:center">${state.live ? "Trending now:" : "Try a sample token:"}</span>`;
+    tokens.slice(0, 6).forEach((t) => {
+      const c = document.createElement("button");
+      c.className = "chip"; c.type = "button"; c.textContent = t.symbol;
+      c.onclick = () => selectToken(t);
+      $("chips").appendChild(c);
+    });
+  } catch (e) { showErr("err1", e.message); }
+})();
+</script>
+</body>
+</html>
